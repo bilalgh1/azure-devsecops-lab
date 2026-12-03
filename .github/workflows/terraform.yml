@@ -1,0 +1,87 @@
+name: terraform-app
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/app/**"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/app/**"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+
+# Least privilege for the GITHUB_TOKEN. "id-token: write" lets the job request
+# a short-lived OIDC token from GitHub, exchanged for an Azure token.
+permissions:
+  contents: read
+  id-token: write
+
+# Never run two Terraform jobs on the same state at the same time.
+concurrency:
+  group: terraform-app
+  cancel-in-progress: false
+
+env:
+  ARM_USE_OIDC: "true"
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_admin_object_id: ${{ secrets.ADMIN_OBJECT_ID }}
+  TF_IN_AUTOMATION: "true"
+
+defaults:
+  run:
+    working-directory: infra/app
+
+jobs:
+  plan:
+    name: Plan (read-only identity)
+    runs-on: ubuntu-latest
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID_PLAN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Format check
+        run: terraform fmt -check -recursive
+
+      - name: Init
+        run: terraform init -input=false
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Plan
+        run: terraform plan -input=false -lock-timeout=5m
+
+  apply:
+    name: Apply (approval required)
+    needs: plan
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # The "production" environment requires a manual approval in GitHub.
+    # The apply identity only trusts tokens issued for this environment.
+    environment: production
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID_APPLY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Init
+        run: terraform init -input=false
+
+      - name: Plan
+        run: terraform plan -input=false -lock-timeout=5m -out=tfplan
+
+      - name: Apply
+        run: terraform apply -input=false tfplan

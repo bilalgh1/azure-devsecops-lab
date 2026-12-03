@@ -81,7 +81,7 @@ The storage account network access stays open (`defaultAction: Allow`), because 
 runners use changing IP addresses. The risk is reduced by the absence of shared keys and anonymous access:
 a valid Entra ID identity with a data role is still required.
 
-## 5. Terraform foundation (`infra/`)
+## 5. Terraform foundation (`infra/`, now split into `infra/app` and `infra/platform`, see doc 02)
 
 | File | Content |
 |---|---|

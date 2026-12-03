@@ -1,7 +1,18 @@
 # Guardrails at subscription level: resources and resource groups can only be
 # created in France Central. A stolen identity cannot spin up VMs in another region.
+# These assignments were first created by the app layer, then imported here.
 
 data "azurerm_subscription" "current" {}
+
+import {
+  to = azurerm_subscription_policy_assignment.allowed_locations
+  id = "${data.azurerm_subscription.current.id}/providers/Microsoft.Authorization/policyAssignments/allowed-locations"
+}
+
+import {
+  to = azurerm_subscription_policy_assignment.allowed_locations_rg
+  id = "${data.azurerm_subscription.current.id}/providers/Microsoft.Authorization/policyAssignments/allowed-locations-rg"
+}
 
 resource "azurerm_subscription_policy_assignment" "allowed_locations" {
   name                 = "allowed-locations"

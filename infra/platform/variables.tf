@@ -1,0 +1,29 @@
+variable "location" {
+  description = "Only Azure region allowed in this lab."
+  type        = string
+  default     = "francecentral"
+}
+
+variable "github_repository" {
+  description = "GitHub repository allowed to request Azure tokens (owner/name)."
+  type        = string
+  default     = "bilalgh1/azure-devsecops-lab"
+}
+
+variable "app_resource_group" {
+  description = "Resource group deployed by the pipeline."
+  type        = string
+  default     = "rg-devsecops-lab"
+}
+
+variable "state_resource_group" {
+  description = "Resource group of the Terraform state storage account."
+  type        = string
+  default     = "rg-tfstate-lab"
+}
+
+variable "state_storage_account" {
+  description = "Storage account holding the Terraform state."
+  type        = string
+  default     = "sttfstate78470"
+}

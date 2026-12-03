@@ -28,4 +28,8 @@ provider "azurerm" {
   # The subscription ID is read from the ARM_SUBSCRIPTION_ID environment variable,
   # so it never appears in the repository.
   storage_use_azuread = true
+
+  # Resource providers were registered once by an admin. The pipeline identity
+  # has no subscription-level rights, so it must not try to register them.
+  resource_provider_registrations = "none"
 }
