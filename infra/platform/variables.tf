@@ -7,7 +7,7 @@ variable "location" {
 variable "github_repository" {
   description = "GitHub repository allowed to request Azure tokens (owner/name)."
   type        = string
-  default     = "bilalgh1/azure-devsecops-lab"
+  default     = "bilalgh1@247796562/azure-devsecops-lab@1480692272"
 }
 
 variable "app_resource_group" {

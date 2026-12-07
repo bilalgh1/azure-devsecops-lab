@@ -79,3 +79,54 @@ Other hardening:
 
 - `permissions: contents: read, id-token: write` (least privilege for the GitHub token);
 - `concurrency` group: two Terraform runs never touch the state at the same time.
+
+## 6. Issues met and fixed
+
+### 6.1 `AADSTS700213`: no matching federated identity record
+
+The first run failed at `terraform init`:
+
+```text
+AADSTS700213: No matching federated identity record found for presented assertion subject
+'repo:bilalgh1@247796562/azure-devsecops-lab@1480692272:ref:refs/heads/main'
+```
+
+| | Subject |
+|---|---|
+| Presented by GitHub | `repo:bilalgh1@247796562/azure-devsecops-lab@1480692272:ref:refs/heads/main` |
+| Expected by Azure | `repo:bilalgh1/azure-devsecops-lab:ref:refs/heads/main` |
+
+GitHub now includes the **immutable numeric IDs** of the owner and of the repository in the OIDC subject.
+Azure compares subjects as exact strings, so the federation was refused, which is the expected behaviour.
+
+**Why it matters:** a repository *name* can be reused. If the repository were deleted or renamed,
+someone could create a repository with the same name and request tokens for the same subject (*repo-jacking*).
+Numeric IDs are never reassigned: the trust now targets this exact repository.
+
+**Fix:** `github_repository = "bilalgh1@247796562/azure-devsecops-lab@1480692272"` in `infra/platform/variables.tf`
+(3 federated credentials updated in place).
+
+Note: the subject depends on what **triggered** the run, not on the identity used:
+a push on `main` presents `ref:refs/heads/main`, a pull request presents `pull_request`,
+and a job bound to an environment presents `environment:production`.
+
+### 6.2 Unexpected replacement of a role assignment (line endings)
+
+A `plan` on the platform layer wanted to **replace** the constrained RBAC Administrator assignment,
+although it had not been modified. Every line of the ABAC condition appeared as removed and re-added, with identical text.
+
+**Cause:** a PowerShell `Get-Content | Set-Content` edit rewrote `identity.tf` with Windows line endings (CRLF).
+The condition heredoc then contained extra `\r` characters, so Azure saw a different condition.
+A Windows workstation and the Linux runner would have kept disagreeing on the same file.
+
+**Fix:**
+
+- file converted back to LF;
+- `.gitattributes` with `* text=auto eol=lf`: Git now enforces LF for every file, on every OS.
+
+**Lesson:** always read the plan before applying. An unexpected `must be replaced` is a stop signal.
+
+## 7. Result
+
+First successful run: the plan job authenticated with the read-only identity and found `No changes`;
+the apply job waited for manual approval, then authenticated with the apply identity. No secret is stored anywhere.
