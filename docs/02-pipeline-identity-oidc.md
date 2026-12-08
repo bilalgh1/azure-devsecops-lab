@@ -68,7 +68,7 @@ The pipeline has no subscription-level rights, so the app provider is configured
   These are identifiers, not credentials: without a valid GitHub OIDC token they grant nothing.
   They are stored as secrets only so that GitHub **masks them in the public logs**.
 
-## 5. Workflow (`.github/workflows/terraform.yml`)
+## 5. Workflow (`.github/workflows/terraform.yml`, renamed `deploy.yml` in phase 3)
 
 | Trigger | Job | Identity |
 |---|---|---|

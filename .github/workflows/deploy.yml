@@ -1,46 +1,77 @@
-name: terraform-app
+name: deploy
 
 on:
   pull_request:
     branches: [main]
     paths:
+      - "app/**"
       - "infra/app/**"
-      - ".github/workflows/terraform.yml"
+      - ".github/workflows/deploy.yml"
   push:
     branches: [main]
     paths:
+      - "app/**"
       - "infra/app/**"
-      - ".github/workflows/terraform.yml"
+      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
-# Least privilege for the GITHUB_TOKEN. "id-token: write" lets the job request
+# Least privilege for the GITHUB_TOKEN. "id-token: write" lets jobs request
 # a short-lived OIDC token from GitHub, exchanged for an Azure token.
 permissions:
   contents: read
   id-token: write
 
-# Never run two Terraform jobs on the same state at the same time.
+# Never run two deployments on the same state at the same time.
 concurrency:
-  group: terraform-app
+  group: deploy
   cancel-in-progress: false
 
 env:
+  ACR_NAME: acrdevsecopsy5ew9
+  # Every image is tagged with the commit SHA: we always know which code runs.
+  IMAGE: acrdevsecopsy5ew9.azurecr.io/devsecops-app:${{ github.sha }}
   ARM_USE_OIDC: "true"
   ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
   ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
   TF_VAR_admin_object_id: ${{ secrets.ADMIN_OBJECT_ID }}
+  TF_VAR_app_image: acrdevsecopsy5ew9.azurecr.io/devsecops-app:${{ github.sha }}
   TF_IN_AUTOMATION: "true"
 
-defaults:
-  run:
-    working-directory: infra/app
-
 jobs:
+  build:
+    name: Build and push image (build identity)
+    # Images are only published from main, never from a pull request.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login (OIDC, build identity)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID_BUILD }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build image
+        run: docker build -t "$IMAGE" app/
+
+      - name: Push image
+        run: |
+          az acr login --name "$ACR_NAME"
+          docker push "$IMAGE"
+
   plan:
     name: Plan (read-only identity)
+    needs: build
+    # Runs after a successful build on main, or without build on a pull request.
+    if: always() && (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
     env:
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID_PLAN }}
+    defaults:
+      run:
+        working-directory: infra/app
     steps:
       - uses: actions/checkout@v4
 
@@ -63,13 +94,16 @@ jobs:
   apply:
     name: Apply (approval required)
     needs: plan
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: always() && needs.plan.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # The "production" environment requires a manual approval in GitHub.
     # The apply identity only trusts tokens issued for this environment.
     environment: production
     env:
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID_APPLY }}
+    defaults:
+      run:
+        working-directory: infra/app
     steps:
       - uses: actions/checkout@v4
 
@@ -85,3 +119,6 @@ jobs:
 
       - name: Apply
         run: terraform apply -input=false tfplan
+
+      - name: Show app URL
+        run: terraform output -raw app_url

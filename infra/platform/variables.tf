@@ -5,7 +5,7 @@ variable "location" {
 }
 
 variable "github_repository" {
-  description = "GitHub repository allowed to request Azure tokens (owner/name)."
+  description = "GitHub repository allowed to request Azure tokens, as it appears in the OIDC subject: owner@ownerID/name@repoID (immutable IDs)."
   type        = string
   default     = "bilalgh1@247796562/azure-devsecops-lab@1480692272"
 }
@@ -26,4 +26,10 @@ variable "state_storage_account" {
   description = "Storage account holding the Terraform state."
   type        = string
   default     = "sttfstate78470"
+}
+
+variable "container_registry" {
+  description = "Container registry the build identity can push to."
+  type        = string
+  default     = "acrdevsecopsy5ew9"
 }

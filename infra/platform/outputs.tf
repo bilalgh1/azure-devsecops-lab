@@ -12,3 +12,7 @@ output "azure_client_id_apply" {
 output "azure_tenant_id" {
   value = azurerm_user_assigned_identity.gh_apply.tenant_id
 }
+
+output "azure_client_id_build" {
+  value = azurerm_user_assigned_identity.gh_build.client_id
+}
