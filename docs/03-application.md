@@ -71,3 +71,20 @@ The secret is created once by an admin; Terraform only knows its **name** (`SECR
 | Scaling | 0 to 1 replica | No cost when idle |
 | Resources | 0.25 vCPU, 0.5 GiB | Smallest size, inside the monthly free grant |
 | Logs | Log Analytics workspace | Central logs for phase 5 |
+
+## 7. Result
+
+The first `deploy` run built the image, planned `5 to add` (app identity, `AcrPull`, `Key Vault Secrets User`,
+Container Apps environment, container app) and applied after manual approval.
+
+```text
+GET /              {"app":"azure-devsecops-lab","status":"ok","version":"acrdevsecopsy5ew9.azurecr.io/devsecops-app:40b426793bb09892a90aaeab9d10ce1d3e7558c5"}
+GET /health        {"status":"healthy"}
+GET /secret-check  {"length":36,"read":true,"secret":"demo-api-key"}
+```
+
+- The app pulled its image from the private registry and read the Key Vault secret with its managed identity:
+  no password exists in the code, the configuration, the pipeline or the Terraform state.
+- The secret value never appears: only its length (36 characters, a GUID) proves it was read.
+- The `version` field is the commit SHA of the deployed code: during an incident, it tells exactly
+  which commit is running, what changed since the previous version, and which image to roll back to.
