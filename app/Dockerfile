@@ -6,6 +6,14 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # Stage 2: minimal runtime image
 FROM python:3.13-slim
+# Security patches published after the base image was built (OS packages),
+# then remove pip: it is not needed at runtime and ships its own vendored
+# libraries (urllib3, msgpack, pkg_resources) that carry vulnerabilities.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall -y pip \
+    && rm -rf /usr/local/lib/python3.13/ensurepip
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 # Dedicated non-root user: a compromised app is not root in the container

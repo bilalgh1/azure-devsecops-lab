@@ -78,3 +78,26 @@ versioned, and visible to anyone reading it.
 
 An accepted risk is a **decision**, not an oversight: it names the risk, the reason and the compensating controls,
 and it can be challenged in a pull request like any other change.
+
+## 5. First Trivy run: the gate blocked the image
+
+The first run of the new pipeline stopped at **Image scanning (Trivy, blocking)**.
+Gitleaks, Semgrep and Checkov passed; the image was built but **never pushed**, and plan/apply were skipped.
+
+| Layer | Findings (all HIGH, all with a fix) | Origin |
+|---|---|---|
+| Debian 13 OS packages | 9: `libc6`/`libc-bin` (glibc), `openssl`/`libssl3t64`, `libzstd1` | Security updates released after the `python:3.13-slim` image was built |
+| Python packages | 5: `urllib3 2.7.0`, `msgpack 1.1.2`, `setuptools 70.3.0` | Libraries **vendored inside pip** in the base image. The app's own dependencies (Flask, Azure SDK, urllib3 2.8.0…) had **0** vulnerabilities |
+
+**Fix (Dockerfile, runtime stage):**
+
+- `apt-get update && apt-get upgrade -y`: apply the pending Debian security updates;
+- `pip uninstall pip` and remove `ensurepip`: pip is only needed to **install** dependencies (build stage),
+  not to **run** the app. Removing it removes its vendored libraries and their vulnerabilities, and an attacker
+  in the container can no longer install tools with it.
+
+**Lessons:**
+
+- A "clean" application can ship in a vulnerable image: most findings came from the base image, not from our code.
+- The best fix is often to **remove** what is not needed at runtime (smaller attack surface), not only to upgrade it.
+- The gate worked as designed: the vulnerable image never reached the registry, so it could not be deployed.
