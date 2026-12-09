@@ -13,7 +13,7 @@ Deploy a small containerized application on Azure with **no stored secrets**,
 | 1 | Terraform foundation: remote state, Key Vault, registry, Log Analytics, Azure Policy | ✅ |
 | 2 | GitHub Actions with OIDC federation (no secrets), least-privilege role | ✅ |
 | 3 | Application: minimal non-root image, managed identity reading Key Vault | ✅ |
-| 4 | DevSecOps pipeline: Gitleaks, Semgrep, Checkov, Trivy, SBOM, approval before apply | ⏳ |
+| 4 | DevSecOps pipeline: Gitleaks, Semgrep, Checkov, Trivy, SBOM, approval before apply | 🔄 |
 | 5 | Detection and incident simulations | ⏳ |
 | 6 | Documentation and teardown | ⏳ |
 
@@ -22,3 +22,4 @@ Deploy a small containerized application on Azure with **no stored secrets**,
 - [01 - Bootstrap and Terraform foundation](docs/01-bootstrap-and-foundation.md)
 - [02 - Pipeline identity with OIDC](docs/02-pipeline-identity-oidc.md)
 - [03 - Application](docs/03-application.md)
+- [04 - DevSecOps pipeline](docs/04-devsecops-pipeline.md)

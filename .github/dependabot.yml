@@ -1,0 +1,17 @@
+# Keeps pinned versions up to date: Dependabot opens a pull request when a new
+# version of an action or a Python dependency is released. Each update then goes
+# through the same scans and approval as any other change.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /app
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /app
+    schedule:
+      interval: weekly
