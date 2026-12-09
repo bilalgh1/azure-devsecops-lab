@@ -101,3 +101,20 @@ Gitleaks, Semgrep and Checkov passed; the image was built but **never pushed**, 
 - A "clean" application can ship in a vulnerable image: most findings came from the base image, not from our code.
 - The best fix is often to **remove** what is not needed at runtime (smaller attack surface), not only to upgrade it.
 - The gate worked as designed: the vulnerable image never reached the registry, so it could not be deployed.
+
+## 6. Second run: the read-only identity could not refresh the container app
+
+With the image fixed, Trivy passed, the image was pushed with its SBOM, then **Plan** failed:
+
+```text
+AuthorizationFailed: the client ... does not have authorization to perform action
+'Microsoft.App/containerApps/listSecrets/action' over scope '.../containerApps/ca-devsecops-app'
+```
+
+**Cause:** to refresh a container app, the Terraform provider calls `listSecrets`, even when the app has no secret.
+The built-in **Reader** role deliberately excludes this action, since secrets are sensitive.
+The phase 3 run had passed only because the container app did not exist yet when the plan ran.
+
+**Fix (platform layer, applied by an admin):** a **custom role** with this single action, assignable only on
+`rg-devsecops-lab`, assigned to the plan identity (`infra/platform/plan-refresh-role.tf`).
+The plan identity stays read-only everywhere else; giving it Contributor would have been far broader than needed.
