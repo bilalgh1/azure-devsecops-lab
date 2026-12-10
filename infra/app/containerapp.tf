@@ -52,6 +52,10 @@ resource "azurerm_container_app" "app" {
   revision_mode                = "Single"
   tags                         = local.tags
 
+  # Azure places the app on the environment's default "Consumption" profile.
+  # Declared explicitly so that the code matches reality and plans stay empty.
+  workload_profile_name = "Consumption"
+
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.app.id]

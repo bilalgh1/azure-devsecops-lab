@@ -35,4 +35,9 @@ so **every** plan would have shown it.
 
 A plan that always shows changes trains people to stop reading it, and a real malicious change would go unnoticed.
 Fix: `lifecycle { ignore_changes = [workload_profile] }` on the environment, with the reason written next to it.
+
+The next plan revealed the same issue one level down: the container app itself was placed by Azure on the
+`Consumption` profile (`workload_profile_name = "Consumption" -> null`). Fixed by declaring
+`workload_profile_name = "Consumption"` explicitly: when the real value is known and stable,
+describing it in the code is better than ignoring it.
 Daily drift detection only makes sense once the normal plan is **empty**.
