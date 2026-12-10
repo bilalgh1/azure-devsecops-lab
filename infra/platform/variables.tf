@@ -33,3 +33,9 @@ variable "container_registry" {
   type        = string
   default     = "acrdevsecopsy5ew9"
 }
+
+variable "alert_email" {
+  description = "Email address receiving security alerts. Personal data: set with TF_VAR_alert_email, never committed."
+  type        = string
+  sensitive   = true
+}

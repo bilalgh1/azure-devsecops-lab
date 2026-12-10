@@ -1,12 +1,10 @@
 name: deploy
 
 on:
+  # Every pull request runs the scans and the plan (no path filter), so that they
+  # can be required status checks before merging into main.
   pull_request:
     branches: [main]
-    paths:
-      - "app/**"
-      - "infra/app/**"
-      - ".github/workflows/deploy.yml"
   push:
     branches: [main]
     paths:

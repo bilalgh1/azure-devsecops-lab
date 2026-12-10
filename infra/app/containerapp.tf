@@ -36,6 +36,13 @@ resource "azurerm_container_app_environment" "lab" {
   logs_destination           = "log-analytics"
   log_analytics_workspace_id = azurerm_log_analytics_workspace.lab.id
   tags                       = local.tags
+
+  # Azure adds a default "Consumption" workload profile that is not in this code.
+  # Without this, every plan wants to remove it (permanent drift, see doc 05),
+  # and a noisy plan is a plan nobody reads.
+  lifecycle {
+    ignore_changes = [workload_profile]
+  }
 }
 
 resource "azurerm_container_app" "app" {
