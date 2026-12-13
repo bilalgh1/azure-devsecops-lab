@@ -41,3 +41,64 @@ The next plan revealed the same issue one level down: the container app itself w
 `workload_profile_name = "Consumption"` explicitly: when the real value is known and stable,
 describing it in the code is better than ignoring it.
 Daily drift detection only makes sense once the normal plan is **empty**.
+
+## 3. Simulation 1: manual change in the portal (drift)
+
+| Time | Event | Result |
+|---|---|---|
+| 12:29 | Baseline `drift-detection` run | 🟢 no drift |
+| 12:33 | Tag `modified-by = manual-change` added on `ca-devsecops-app` in the portal, then `drift-detection` | 🔴 **drift detected** |
+| 12:38 | Remediation through the pipeline (`deploy`, manual run) | plan: `- "modified-by" = "manual-change" -> null`, applied after approval |
+| 14:17 | New `drift-detection` run | 🟢 compliant again |
+
+```text
+# azurerm_container_app.app will be updated in-place
+  ~ tags = {
+      - "modified-by" = "manual-change" -> null
+Plan: 0 to add, 1 to change, 0 to destroy.
+Error: Drift detected: Azure resources differ from the code.
+```
+
+**Investigation:** the Activity Log of the container app showed the change was *initiated by* a **human account**,
+not by one of the pipeline identities. Legitimate changes always come from `id-github-apply`, after a reviewed
+commit and an approval. A change signed by a human in the portal bypasses review, scans and Git history:
+in a real environment, the next questions are "was there a change request?" and, if not, "is this account compromised?"
+(sign-in logs: country, IP, MFA).
+
+**Remediation principle:** the code is the source of truth. The fix was not a manual undo but a pipeline run,
+so the correction itself is reviewed, approved and traced.
+
+## 4. Simulation 2: privilege escalation (role assignment)
+
+Scenario: an attacker with admin access gives **Contributor** on `rg-devsecops-lab` to the app identity,
+so that a future compromise of the app gives full control of the resource group.
+
+```powershell
+az role assignment create --assignee-object-id $APPID --assignee-principal-type ServicePrincipal --role Contributor --scope $RGID
+```
+
+**Drift detection does not see it**, and this is expected: Terraform only compares the resources declared in its code.
+It sees *changes* to what it manages, but it is blind to *new* resources created next to it.
+This is why drift detection is complemented by Activity Log alerts, which see a dangerous **operation** whatever the resource.
+
+**Result:** `alert-role-assignment-created` fired in Azure Monitor within minutes, then
+`alert-role-assignment-deleted` when the assignment was removed (the incident response).
+Email received about 3 minutes after the role assignment.
+
+### Why the first emails never arrived
+
+1. The first apply used a placeholder address: a notification that nobody receives is not a control.
+2. Azure Monitor now requires each email receiver to be **verified with a one-time code** (valid 30 minutes)
+   before it receives notifications. Until then, alerts fire but no email is sent.
+3. The portal **Test action group** button kept failing with a generic error. The Activity Log of the action group
+   gave the real reason: operation `CreateNotifications`, error `Conflict`, **"Free subscription not supported"**.
+   The test feature is unavailable on free subscriptions; real alert emails are not affected.
+
+**Lesson:** test every link of the chain separately (event logged → rule fired → email delivered),
+and read the Activity Log when a portal error message is vague.
+
+### Noise and tuning
+
+Activity Log alerts have no configurable severity (they show as `Sev4`), and the pipeline itself creates
+role assignments for the app identity. In a SOC, alerts caused by the known pipeline identities would be
+suppressed or lowered, and the others escalated as high severity.
