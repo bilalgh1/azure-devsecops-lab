@@ -102,3 +102,64 @@ and read the Activity Log when a portal error message is vague.
 Activity Log alerts have no configurable severity (they show as `Sev4`), and the pipeline itself creates
 role assignments for the app identity. In a SOC, alerts caused by the known pipeline identities would be
 suppressed or lowered, and the others escalated as high severity.
+
+## 5. Branch protection
+
+A GitHub ruleset `protect-main` (no bypass, not even for the repository owner):
+
+- direct pushes to `main` are refused: every change goes through a **pull request**;
+- a pull request can only be merged if **`Security scans (secrets, code, IaC)`** and **`Plan (read-only identity)`** pass;
+- deletion and force-push of `main` are blocked.
+
+Without it, the scans below would only be warnings: anyone could push around them.
+
+## 6. Simulation 3: secret committed in the code
+
+Branch `sim/leaked-secret`: a (random, fake) API key hard-coded in `app/settings.py`, pull request #1.
+
+```text
+Finding:  PAYMENT_API_KEY = "REDACTED"
+RuleID:   generic-api-key
+File:     app/settings.py
+Commit:   416ede8...
+leaks found: 1
+```
+
+- `Security scans` failed at the **first step** (Gitleaks); Semgrep and Checkov did not even run.
+- Build, Plan and Apply were **skipped**: no image built, nothing deployed.
+- The pull request **could not be merged** (required check failed).
+- Gitleaks **redacts** the value in the public log and gives the exact commit.
+
+Real response: the secret stays in the Git history of the branch even if the line is deleted,
+so the key is **revoked and rotated** at the provider, then read from Key Vault through the managed identity
+(as the app already does). The branch was deleted and the pull request closed.
+
+## 7. Simulation 4: dangerous infrastructure change
+
+Branch `sim/acr-admin`: `admin_enabled = true` on the container registry, pull request #2.
+
+```text
+Check: CKV_AZURE_137: "Ensure ACR admin account is disabled"
+  FAILED for resource: azurerm_container_registry.lab
+  File: /infra/app/main.tf:71-90
+```
+
+| Step | Result | Why |
+|---|---|---|
+| Gitleaks | ✅ | No secret: it is a setting, not a key |
+| Semgrep | ✅ | No Python change |
+| **Checkov** | ❌ | Reads the Terraform code **before** anything changes in Azure |
+| Build / Plan / Apply | skipped | The pipeline stops at the first failed control |
+
+The registry admin user is a **shared username and password** with full access to the images:
+it bypasses the managed identity model (no rotation, no way to know who uses it).
+It was blocked before the change existed in Azure (*shift left*).
+
+## 8. Summary
+
+| # | Simulated attack | Control | Result |
+|---|---|---|---|
+| 1 | Manual change in the portal | Daily drift detection | Detected, author identified in the Activity Log, fixed through the pipeline |
+| 2 | Privilege escalation (Contributor on the app identity) | Activity Log alert | Email in about 3 minutes, role removed |
+| 3 | Secret in the code | Gitleaks + branch protection | Pull request blocked |
+| 4 | Dangerous Terraform setting | Checkov + branch protection | Pull request blocked |
