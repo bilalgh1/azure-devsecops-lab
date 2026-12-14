@@ -5,6 +5,9 @@ and a CI/CD pipeline that **blocks security issues before production**, then **d
 
 Built as a hands-on cloud security lab: every control was deployed, then tested with a realistic attack simulation.
 
+> **Status: completed.** All Azure resources were destroyed at the end of the lab ([doc 06](docs/06-teardown.md));
+> the workflows are disabled. The code, the pipeline history and the documentation remain as the record of the work.
+
 ## Results at a glance
 
 | Area | Result |
