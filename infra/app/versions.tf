@@ -24,7 +24,13 @@ terraform {
 }
 
 provider "azurerm" {
-  features {}
+  features {
+    key_vault {
+      # Purge protection is enabled: a deleted vault cannot be purged. On destroy it
+      # stays soft-deleted for its retention period (7 days), at no cost.
+      purge_soft_delete_on_destroy = false
+    }
+  }
   # The subscription ID is read from the ARM_SUBSCRIPTION_ID environment variable,
   # so it never appears in the repository.
   storage_use_azuread = true
