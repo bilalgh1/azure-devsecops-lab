@@ -1,11 +1,11 @@
 # Stage 1: install dependencies (build tools stay in this stage)
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 WORKDIR /build
 COPY requirements.txt .
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 # Stage 2: minimal runtime image
-FROM python:3.13-slim
+FROM python:3.15-slim
 # Security patches published after the base image was built (OS packages),
 # then remove pip: it is not needed at runtime and ships its own vendored
 # libraries (urllib3, msgpack, pkg_resources) that carry vulnerabilities.
